@@ -701,7 +701,7 @@ var
   AttachedIdx, CurIdx: Integer;
   diffGrid: TPointF;
   ClickedPortal: TMapWall;
-  MenuLoc: TPoint;
+  MenuLoc, TokenRotateDir: TPoint;
   tmpMapIcon: TMapClickIcon;
   ClickDist, IconAngle: Double;
   //Modal: TModalResult;
@@ -718,7 +718,9 @@ begin
     begin
       if FIsRotatingToken then
       begin
-        FCurDraggedToken.Angle := ArcTan2((Y - FDragStartY), -(X - FDragStartX)) + PI/2;
+        TokenRotateDir := Point(X - FDragStartX, Y - FDragStartY);
+        if not TokenRotateDir.IsZero then
+          FCurDraggedToken.Angle := ArcTan2(TokenRotateDir.y, -TokenRotateDir.x) + PI/2;
       end
       else
       begin
