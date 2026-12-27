@@ -272,7 +272,7 @@ begin
     cbLockPosition3.Checked := token.LockPos;
     udWidth3.Position  := token.Width;
     udHeight3.Position := token.Height;
-    fseRotation2.Value := -RadToDeg(token.Angle);
+    fseRotation3.Value := -RadToDeg(token.Angle);
     mText3.Text := TTextToken(token).Text;
 
     bDetach.Hide;
