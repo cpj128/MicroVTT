@@ -289,6 +289,9 @@ type
     procedure LoadMap(FileName: string);
     procedure SetCombatMode(val: Boolean);
     procedure SetCurTokenRect(val: TRect);
+    procedure ShowMapEditor(x, y: Integer);
+    procedure CloseWall(x, y: Integer);
+    procedure MapEditorClick(x, y: Integer);
     function LoadBmpFromResource(ResName: string): TBGRABitmap;
     // Notes module
     procedure UpdateHistoryButtons;
@@ -701,12 +704,11 @@ var
   AttachedIdx, CurIdx: Integer;
   diffGrid: TPointF;
   ClickedPortal: TMapWall;
-  MenuLoc, TokenRotateDir: TPoint;
-  tmpMapIcon: TMapClickIcon;
-  ClickDist, IconAngle: Double;
-  //Modal: TModalResult;
+  TokenRotateDir: TPoint;
+  MouseHasMoved: Boolean;
 begin
   // TODO: This method has grown out of control, need to refactor
+  MouseHasMoved := not (SameValue(Y, FDragStartY, 4) and SameValue(X, FDragStartX, 4));
   if Button = mbLeft then
   begin
     if FIsDragging then
@@ -743,7 +745,7 @@ begin
         fmDisplay.DraggedTokenPos := Point(-1, -1);
       end;
     end;
-    if (Abs(Y - FDragStartY) < 2) and (Abs(X - FDragStartX) < 2) then
+    if not MouseHasMoved then
     begin
       FLastLastClicked := FLastClicked;
       FLastClicked := Point(ViewportToMapX(X), ViewPortToMapY(Y));
@@ -765,160 +767,11 @@ begin
     if tbEditWalls.Down then
     begin
       if FWallStartPnt >= 0 then
-      begin
-        CurIdx := FWallManager.GetPointIdxAtPos(ViewPortToMapX(X), ViewPortToMapY(Y), 4);
-        if CurIdx >= 0 then
-        begin
-          FWallManager.AddWall(FWallStartPnt, CurIdx);
-          ContentLib.SetMapWallData(FMapFileName, FWallManager.SaveToStr);
-          FWallStartPnt := -1;
-        end;
-      end
-      else if (SameValue(FDragStartX, x, 4) and SameValue(FDragStartY, Y, 4)) then
-      begin
-        // Check first if we have clicked an icon
-        tmpMapIcon := nil;
-        for CurIdx := 0 to FMapIconList.Count - 1 do
-        begin
-          MenuLoc := FMapIconList[CurIdx].IconPos;
-          ClickDist := Hypot(MenuLoc.X - ViewportToMapX(X), MenuLoc.Y - ViewportToMapY(Y)) * FDisplayScale * FZoomFactor;
-          if ClickDist <= MAPICONRADIUS then
-          begin
-            tmpMapIcon := FMapIconList[CurIdx];
-            Break;
-          end;
-        end;
-
-        if Assigned(tmpMapIcon) then
-        begin
-          if tmpMapIcon.IconType = mitNewPoint then
-          begin
-            FWallManager.AddPoint(tmpMapIcon.ClickedPos);
-            ContentLib.SetMapWallData(FMapFileName, FWallManager.SaveToStr);
-            pbViewport.Invalidate;
-          end
-          else if tmpMapIcon.IconType = mitDeletePoint then
-          begin
-            if FSelectedPoint >= 0 then
-            begin
-              FWallManager.RemovePoint(FSelectedPoint);
-              FSelectedPoint := -1;
-              ContentLib.SetMapWallData(FMapFileName, FWallManager.SaveToStr);
-              pbViewport.Invalidate;
-            end;
-          end
-          else if tmpMapIcon.IconType = mitDeleteWall then
-          begin
-            if FSelectedWall >= 0 then
-            begin
-              FWallManager.RemoveWall(FSelectedWall);
-              FSelectedWall := -1;
-              ContentLib.SetMapWallData(FMapFileName, FWallManager.SaveToStr);
-              pbViewport.Invalidate;
-            end;
-          end
-          else if tmpMapIcon.IconType = mitNewWall then
-          begin
-            FWallStartPnt := FSelectedPoint;
-          end
-          else if tmpMapIcon.IconType = mitWallToPortal then
-          begin
-            ClickedPortal := FWallManager.GetWall(FSelectedWall);
-            if Assigned(ClickedPortal) then
-            begin
-              ClickedPortal.IsPortal := not ClickedPortal.IsPortal;
-              ContentLib.SetMapWallData(FMapFileName, FWallManager.SaveToStr);
-            end;
-          end
-          else if tmpMapIcon.IconType = mitMovePoint then
-          begin
-            FCurDraggedPoint := FSelectedPoint;
-          end;
-
-          FMapIconList.Clear;
-        end
-        else
-        begin
-
-          // Select clicked wall point, only if we did not drag
-          FSelectedPoint := FWallManager.GetPointIdxAtPos(ViewPortToMapX(X), ViewPortToMapY(Y), 4);
-          if FSelectedPoint < 0 then
-            FSelectedWall := FWallManager.GetWallAtPos(Point(ViewPortToMapX(X), ViewPortToMapY(Y)))
-          else
-            FSelectedWall := -1;
-
-          // Click onto nothing specific and list is showing? Hide list
-          if (FSelectedPoint < 0) and (FSelectedWall < 0) and (FMapIconList.Count > 0) then
-          begin
-            FMapIconList.Clear;
-          end
-          else
-          begin
-            // Clear list before adding new icons
-            FMapIconList.Clear;
-
-            IconAngle := 0;
-            if y < 60 then
-              IconAngle := 90
-            else if y > (pbViewport.Height - 60) then
-              IconAngle := 270
-            else if x > (pbViewport.Width - 60) then
-              IconAngle := 180;
-
-            if FSelectedPoint >= 0 then
-            begin
-              tmpMapIcon := TMapClickIcon.Create;
-              tmpMapIcon.IconType := mitMovePoint;
-              tmpMapIcon.ClickedPos := Point(ViewportToMapX(X), ViewportToMapY(Y));
-              tmpMapIcon.IconPos := Point(ViewportToMapX(X) + Round(MAPICONDIST * Cos(DegToRad(IconAngle-60)) / FDisplayScale / FZoomFactor),
-                                          ViewportToMapY(Y) + Round(MAPICONDIST * Sin(DegToRad(IconAngle-60)) / FDisplayScale / FZoomFactor));
-              FMapIconList.add(tmpMapIcon);
-
-              tmpMapIcon := TMapClickIcon.Create;
-              tmpMapIcon.IconType := mitNewWall;
-              tmpMapIcon.ClickedPos := Point(ViewportToMapX(X), ViewportToMapY(Y));
-              tmpMapIcon.IconPos := Point(ViewportToMapX(X) + Round(MAPICONDIST * Cos(DegToRad(IconAngle)) / FDisplayScale / FZoomFactor),
-                                          ViewportToMapY(Y) + Round(MAPICONDIST * Sin(DegToRad(IconAngle)) / FDisplayScale / FZoomFactor));
-              FMapIconList.add(tmpMapIcon);
-
-              tmpMapIcon := TMapClickIcon.Create;
-              tmpMapIcon.IconType := mitDeletePoint;
-              tmpMapIcon.ClickedPos := Point(ViewportToMapX(X), ViewportToMapY(Y));
-              tmpMapIcon.IconPos := Point(ViewportToMapX(X) + Round(MAPICONDIST * Cos(DegToRad(IconAngle+60)) / FDisplayScale / FZoomFactor),
-                                          ViewportToMapY(Y) + Round(MAPICONDIST * Sin(DegToRad(IconAngle+60)) / FDisplayScale / FZoomFactor));
-              FMapIconList.add(tmpMapIcon);
-            end
-            else if FSelectedWall >= 0 then
-            begin
-              tmpMapIcon := TMapClickIcon.Create;
-              tmpMapIcon.IconType := mitWallToPortal;
-              tmpMapIcon.ClickedPos := Point(ViewportToMapX(X), ViewportToMapY(Y));
-              tmpMapIcon.IconPos := Point(ViewportToMapX(X) + Round(MAPICONDIST * Cos(DegToRad(IconAngle)) / FDisplayScale / FZoomFactor),
-                                          ViewportToMapY(Y) + Round(MAPICONDIST * Sin(DegToRad(IconAngle)) / FDisplayScale / FZoomFactor));
-              FMapIconList.add(tmpMapIcon);
-
-              tmpMapIcon := TMapClickIcon.Create;
-              tmpMapIcon.IconType := mitDeleteWall;
-              tmpMapIcon.ClickedPos := Point(ViewportToMapX(X), ViewportToMapY(Y));
-              tmpMapIcon.IconPos := Point(ViewportToMapX(X) + Round(MAPICONDIST * Cos(DegToRad(IconAngle+60)) / FDisplayScale / FZoomFactor),
-                                          ViewportToMapY(Y) + Round(MAPICONDIST * Sin(DegToRad(IconAngle+60)) / FDisplayScale / FZoomFactor));
-              FMapIconList.add(tmpMapIcon);
-            end
-            else
-            begin
-              tmpMapIcon := TMapClickIcon.Create;
-              tmpMapIcon.IconType := mitNewPoint;
-              tmpMapIcon.ClickedPos := Point(ViewportToMapX(X), ViewportToMapY(Y));
-              tmpMapIcon.IconPos := Point(ViewportToMapX(X) + Round(MAPICONDIST * Cos(DegToRad(IconAngle)) / FDisplayScale / FZoomFactor),
-                                          ViewportToMapY(Y) + Round(MAPICONDIST * Sin(DegToRad(IconAngle)) / FDisplayScale / FZoomFactor));
-              FMapIconList.add(tmpMapIcon);
-            end;
-          end;
-        end;
-      end;
-
+        CloseWall(X, Y)
+      else if not MouseHasMoved then
+        MapEditorClick(x, y);
     end
-    else if (ssCtrl in Shift) then
+    else if (ssCtrl in Shift) and not MouseHasMoved then
     begin
       ClickedToken := GetTokenAtPos(X, Y);
       if Assigned(ClickedToken) then
@@ -1502,6 +1355,177 @@ begin
   FCurTokenRect := val;
   fmDisplay.TokenSlotRect := val;
   fmDisplay.Invalidate;
+end;
+
+procedure TfmController.CloseWall(x, y: Integer);
+var
+  CurIdx: Integer;
+begin
+  CurIdx := FWallManager.GetPointIdxAtPos(ViewPortToMapX(X), ViewPortToMapY(Y), 4);
+  if CurIdx >= 0 then
+  begin
+    FWallManager.AddWall(FWallStartPnt, CurIdx);
+    ContentLib.SetMapWallData(FMapFileName, FWallManager.SaveToStr);
+    FWallStartPnt := -1;
+  end;
+end;
+
+procedure TfmController.MapEditorClick(x, y: Integer);
+var
+  tmpMapIcon: TMapClickIcon;
+  CurIdx: Integer;
+  ClickDist: Double;
+  MenuLoc: TPoint;  
+  ClickedPortal: TMapWall;
+begin
+
+  // Check first if we have clicked an icon
+  tmpMapIcon := nil;
+  for CurIdx := 0 to FMapIconList.Count - 1 do
+  begin
+    MenuLoc := FMapIconList[CurIdx].IconPos;
+    ClickDist := Hypot(MenuLoc.X - ViewportToMapX(X), MenuLoc.Y - ViewportToMapY(Y)) * FDisplayScale * FZoomFactor;
+    if ClickDist <= MAPICONRADIUS then
+    begin
+      tmpMapIcon := FMapIconList[CurIdx];
+      Break;
+    end;
+  end;
+
+  if Assigned(tmpMapIcon) then
+  begin
+    if tmpMapIcon.IconType = mitNewPoint then
+    begin
+      FWallManager.AddPoint(tmpMapIcon.ClickedPos);
+      ContentLib.SetMapWallData(FMapFileName, FWallManager.SaveToStr);
+      pbViewport.Invalidate;
+    end
+    else if tmpMapIcon.IconType = mitDeletePoint then
+    begin
+      if FSelectedPoint >= 0 then
+      begin
+        FWallManager.RemovePoint(FSelectedPoint);
+        FSelectedPoint := -1;
+        ContentLib.SetMapWallData(FMapFileName, FWallManager.SaveToStr);
+        pbViewport.Invalidate;
+      end;
+    end
+    else if tmpMapIcon.IconType = mitDeleteWall then
+    begin
+      if FSelectedWall >= 0 then
+      begin
+        FWallManager.RemoveWall(FSelectedWall);
+        FSelectedWall := -1;
+        ContentLib.SetMapWallData(FMapFileName, FWallManager.SaveToStr);
+        pbViewport.Invalidate;
+      end;
+    end
+    else if tmpMapIcon.IconType = mitNewWall then
+    begin
+      FWallStartPnt := FSelectedPoint;
+    end
+    else if tmpMapIcon.IconType = mitWallToPortal then
+    begin
+      ClickedPortal := FWallManager.GetWall(FSelectedWall);
+      if Assigned(ClickedPortal) then
+      begin
+        ClickedPortal.IsPortal := not ClickedPortal.IsPortal;
+        ContentLib.SetMapWallData(FMapFileName, FWallManager.SaveToStr);
+      end;
+    end
+    else if tmpMapIcon.IconType = mitMovePoint then
+    begin
+      FCurDraggedPoint := FSelectedPoint;
+    end;
+
+    FMapIconList.Clear;
+  end
+  else
+  begin
+
+    // Select clicked wall point, only if we did not drag
+    FSelectedPoint := FWallManager.GetPointIdxAtPos(ViewPortToMapX(X), ViewPortToMapY(Y), 4);
+    if FSelectedPoint < 0 then
+      FSelectedWall := FWallManager.GetWallAtPos(Point(ViewPortToMapX(X), ViewPortToMapY(Y)))
+    else
+      FSelectedWall := -1;
+
+    // Click onto nothing specific and list is showing? Hide list
+    if (FSelectedPoint < 0) and (FSelectedWall < 0) and (FMapIconList.Count > 0) then
+    begin
+      FMapIconList.Clear;
+    end
+    else
+    begin
+      ShowMapEditor(x, y);
+    end;
+  end;
+end;
+
+procedure TfmController.ShowMapEditor(x, y: Integer);
+var
+  IconAngle: Double; 
+  tmpMapIcon: TMapClickIcon;
+begin
+  // Clear list before adding new icons
+  FMapIconList.Clear;
+
+  IconAngle := 0;
+  if y < 60 then
+    IconAngle := 90
+  else if y > (pbViewport.Height - 60) then
+    IconAngle := 270
+  else if x > (pbViewport.Width - 60) then
+    IconAngle := 180;
+
+  if FSelectedPoint >= 0 then
+  begin
+    tmpMapIcon := TMapClickIcon.Create;
+    tmpMapIcon.IconType := mitMovePoint;
+    tmpMapIcon.ClickedPos := Point(ViewportToMapX(X), ViewportToMapY(Y));
+    tmpMapIcon.IconPos := Point(ViewportToMapX(X) + Round(MAPICONDIST * Cos(DegToRad(IconAngle-60)) / FDisplayScale / FZoomFactor),
+                                ViewportToMapY(Y) + Round(MAPICONDIST * Sin(DegToRad(IconAngle-60)) / FDisplayScale / FZoomFactor));
+    FMapIconList.add(tmpMapIcon);
+
+    tmpMapIcon := TMapClickIcon.Create;
+    tmpMapIcon.IconType := mitNewWall;
+    tmpMapIcon.ClickedPos := Point(ViewportToMapX(X), ViewportToMapY(Y));
+    tmpMapIcon.IconPos := Point(ViewportToMapX(X) + Round(MAPICONDIST * Cos(DegToRad(IconAngle)) / FDisplayScale / FZoomFactor),
+                                ViewportToMapY(Y) + Round(MAPICONDIST * Sin(DegToRad(IconAngle)) / FDisplayScale / FZoomFactor));
+    FMapIconList.add(tmpMapIcon);
+
+    tmpMapIcon := TMapClickIcon.Create;
+    tmpMapIcon.IconType := mitDeletePoint;
+    tmpMapIcon.ClickedPos := Point(ViewportToMapX(X), ViewportToMapY(Y));
+    tmpMapIcon.IconPos := Point(ViewportToMapX(X) + Round(MAPICONDIST * Cos(DegToRad(IconAngle+60)) / FDisplayScale / FZoomFactor),
+                                ViewportToMapY(Y) + Round(MAPICONDIST * Sin(DegToRad(IconAngle+60)) / FDisplayScale / FZoomFactor));
+    FMapIconList.add(tmpMapIcon);
+  end
+  else if FSelectedWall >= 0 then
+  begin
+    tmpMapIcon := TMapClickIcon.Create;
+    tmpMapIcon.IconType := mitWallToPortal;
+    tmpMapIcon.ClickedPos := Point(ViewportToMapX(X), ViewportToMapY(Y));
+    tmpMapIcon.IconPos := Point(ViewportToMapX(X) + Round(MAPICONDIST * Cos(DegToRad(IconAngle)) / FDisplayScale / FZoomFactor),
+                                ViewportToMapY(Y) + Round(MAPICONDIST * Sin(DegToRad(IconAngle)) / FDisplayScale / FZoomFactor));
+    FMapIconList.add(tmpMapIcon);
+
+    tmpMapIcon := TMapClickIcon.Create;
+    tmpMapIcon.IconType := mitDeleteWall;
+    tmpMapIcon.ClickedPos := Point(ViewportToMapX(X), ViewportToMapY(Y));
+    tmpMapIcon.IconPos := Point(ViewportToMapX(X) + Round(MAPICONDIST * Cos(DegToRad(IconAngle+60)) / FDisplayScale / FZoomFactor),
+                                ViewportToMapY(Y) + Round(MAPICONDIST * Sin(DegToRad(IconAngle+60)) / FDisplayScale / FZoomFactor));
+    FMapIconList.add(tmpMapIcon);
+  end
+  else
+  begin
+    tmpMapIcon := TMapClickIcon.Create;
+    tmpMapIcon.IconType := mitNewPoint;
+    tmpMapIcon.ClickedPos := Point(ViewportToMapX(X), ViewportToMapY(Y));
+    tmpMapIcon.IconPos := Point(ViewportToMapX(X) + Round(MAPICONDIST * Cos(DegToRad(IconAngle)) / FDisplayScale / FZoomFactor),
+                                ViewportToMapY(Y) + Round(MAPICONDIST * Sin(DegToRad(IconAngle)) / FDisplayScale / FZoomFactor));
+    FMapIconList.add(tmpMapIcon);
+  end;
 end;
 
 function TfmController.MapToViewPortX(MapX: Single): Integer;
