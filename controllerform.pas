@@ -2660,7 +2660,7 @@ begin
   end
   else if Key = 32 then // VK_SPACE
   begin
-    if FCombatMode then
+    if FCombatMode and tsController.Showing then
       tbNextCombatantClick(self);
   end
   else if (Key = 27) and (FWallStartPnt >= 0) then //VK_ESCAPE
