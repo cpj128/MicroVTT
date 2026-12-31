@@ -39,6 +39,7 @@ type
     procedure sgItemDataEditingDone(Sender: TObject);
     procedure sgItemDataGetCellHint(Sender: TObject; ACol, ARow: Integer;
       var HintText: String);
+    procedure sgItemDataKeyPress(Sender: TObject; var Key: char);
     procedure sgItemDataSelectCell(Sender: TObject; aCol, aRow: Integer;
       var CanSelect: Boolean);
     procedure tcHeaderChange(Sender: TObject);
@@ -573,6 +574,13 @@ begin
     else
       HintText := '';
   end;
+end;
+
+procedure TfmLibrary.sgItemDataKeyPress(Sender: TObject; var Key: char);
+begin
+  // We do not want any extra seperator characters
+  if Key = '|' then
+    Key := #0;
 end;
 
 procedure TfmLibrary.sgItemDataSelectCell(Sender: TObject; aCol, aRow: Integer;
