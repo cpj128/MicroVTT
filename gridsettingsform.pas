@@ -121,8 +121,7 @@ end;
 
 procedure TfmGridSettings.bSaveToLibraryClick(Sender: TObject);
 begin
-  if ContentLib.HasMap(fmController.MapFileName) then
-    ContentLib.SetMapGridData(fmController.MapFileName, FCurGridData.ToString);
+  ContentLib.SetMapGridData(fmController.MapFileName, FCurGridData.ToString);
 end;
 
 procedure TfmGridSettings.fseGridSizeXChange(Sender: TObject);

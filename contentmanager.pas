@@ -33,6 +33,7 @@ type
     FTokenLib,
     FOverlayLib,
     FEmitterLib: TStringList;
+    FDataSaved: Boolean;
   public
     constructor Create(ContentPath: string);
     destructor Destroy;
@@ -77,6 +78,8 @@ type
     property MapLib: TStringList read FMapLib;
     property TokenLib: TStringList read FTokenLib;
     property OverlayLib: TStringList read FOverlayLib;
+
+    property DataSaved: Boolean read FDataSaved;
   end;
 
 var
@@ -106,6 +109,7 @@ begin
     FEmitterLib.LoadFromFile(ContentPath + EMITTERLIBFILE)
   else
     FEmitterLib.SaveToFile(ContentPath + EMITTERLIBFILE);
+  FDataSaved := True;
 end;
 
 destructor TContentManager.Destroy;
@@ -142,6 +146,7 @@ begin
   SaveTokenData;
   SaveOverlayData;
   SaveEmitterData;
+  FDataSaved := True;
 end;
 
 function TContentManager.MapCount: Integer;
@@ -237,7 +242,7 @@ procedure TContentManager.SetMapGridData(path, GridData: string);
 var list: TStringList;
 begin
   if not HasMap(path) then
-    Exit;
+    FMapLib.Add(path);
   list := TStringList.Create;
   list.Delimiter := '|';
   list.StrictDelimiter := True;
@@ -252,7 +257,14 @@ begin
     begin
       list.Add(GridData);
       FMapLib.Values[path] := list.DelimitedText;
+    end
+    else if list.Count = 0 then
+    begin
+      list.Add(''); // empty name for now
+      list.Add(GridData);
+      FMapLib.Values[path] := list.DelimitedText;
     end;
+    FDataSaved := False;
   finally
     list.Free;
   end;
@@ -262,7 +274,7 @@ procedure TContentManager.SetMapWallData(path, WallData: string);
 var list: TStringList;
 begin
   if not HasMap(path) then
-    Exit;
+    FMapLib.Add(path);
   list := TStringList.Create;
   list.Delimiter := '|';
   list.StrictDelimiter := True;
@@ -273,11 +285,17 @@ begin
       list[2] := WallData;
       FMapLib.Values[path] := list.DelimitedText;
     end
-    else if list.Count = 2 then
+    else
     begin
-      list.Add(WallData);
-      FMapLib.Values[path] := list.DelimitedText;
+      if list.Count = 0 then
+        list.Add(''); // Name
+      if list.Count = 1 then
+        list.Add(''); // Grid Data
+      if list.Count = 2 then
+        list.Add(WallData);
+      FMapLib.Values[Path] := list.DelimitedText;
     end;
+    FDataSaved := False;
   finally
     list.Free;
   end;
@@ -286,8 +304,9 @@ end;
 procedure TContentManager.SetMapFullData(path, Data: string);
 begin
   if not HasMap(path) then
-    Exit;
+    FMapLib.Add(path);
   FMapLib.Values[path] := Data;
+  FDataSaved := False;
 end;
 
 function TContentManager.TokenCount: Integer;
@@ -315,6 +334,7 @@ end;
 procedure TContentManager.SetTokenData(path, data: string);
 begin
   FTokenLib.Values[path] := data;
+  FDataSaved := False;
 end;
 
 function TContentManager.OverlayCount: Integer;
@@ -342,6 +362,7 @@ end;
 procedure TContentManager.SetOverlayData(path, data: string);
 begin
   FOverlayLib.Values[path] := data;
+  FDataSaved := False;
 end;
 
 function TContentManager.EmitterCount: Integer;
@@ -369,6 +390,7 @@ end;
 procedure TContentManager.SetEmitterData(name, data: string);
 begin
   FEmitterLib.Values[name] := data;
+  FDataSaved := False;
 end;
 
 end.

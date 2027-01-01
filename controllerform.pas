@@ -290,6 +290,7 @@ type
     procedure SetCombatMode(val: Boolean);
     procedure SetCurTokenRect(val: TRect);
     procedure ShowMapEditor(x, y: Integer);
+    procedure HideMapEditor;
     procedure CloseWall(x, y: Integer);
     procedure MapEditorClick(x, y: Integer);
     function LoadBmpFromResource(ResName: string): TBGRABitmap;
@@ -518,6 +519,7 @@ begin
   FViewRectXOffset := 0;
   FViewRectYOffset := 0;
   TokenSlotRect := Bounds(-1, -1, 0, 0);
+  HideMapEditor;
   UpdateViewport;
   pbViewport.Invalidate;
   tbMapZoom.Enabled := True;
@@ -1462,13 +1464,18 @@ begin
   end;
 end;
 
+procedure TfmController.HideMapEditor;
+begin
+  FMapIconList.Clear;
+end;
+
 procedure TfmController.ShowMapEditor(x, y: Integer);
 var
   IconAngle: Double; 
   tmpMapIcon: TMapClickIcon;
 begin
   // Clear list before adding new icons
-  FMapIconList.Clear;
+  HideMapEditor;
 
   IconAngle := 0;
   if y < 60 then
@@ -3195,7 +3202,23 @@ begin
     end;
   end;
   // Should probably query for this one separately?
-  ContentLib.SaveMapData;
+  if CanClose then
+  begin
+    CanClose := ContentLib.DataSaved;
+    if not CanClose then
+    begin
+      DlgResult := MessageDlg(GetString(LangStrings.LanguageID, 'LibraryUnsavedAlert'),
+                              mtConfirmation,
+                              [mbYes, mbNo, mbCancel],
+                              0);
+      if DlgResult <> mrCancel then
+        CanClose := True;
+      if DlgResult = mrYes then
+      begin
+        ContentLib.SaveMapData;
+      end;
+    end;
+  end;
 end;
 
 
