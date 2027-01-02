@@ -115,6 +115,7 @@ implementation
 
 uses
   ControllerForm,
+  ContentManager,
   DisplayConst,
   RPGUtils,
   LangStrings,
@@ -394,6 +395,7 @@ var
   CellRect: TRect;
   Hex: array[0..5] of TPoint;
   Iso: array[0..3] of TPoint;
+  OverlaySize: TPoint;
   tmpGridSize: Single;
   TextSize, LineSize: TSize;
   PortraitText: string;
@@ -687,7 +689,8 @@ begin
                     OverlayBmp := fmController.GetOverlay(TCharacterToken(CurToken).OverlayIdx);
                     if Assigned(OverlayBmp) then
                     begin
-                      OverlayScaled := OverlayBmp.Resample(Round(OverlayBmp.Width * FMapZoom), Round(OverlayBmp.Height  * FMapZoom), rmSimpleStretch);
+                      OverlaySize := ContentLib.GetOverlayBounds(ContentLib.GetOverlayName(TCharacterToken(CurToken).OverlayIdx));
+                      OverlayScaled := OverlayBmp.Resample(Round(OverlaySize.x * FMapZoom), Round(OverlaySize.y  * FMapZoom), rmSimpleStretch);
                       OverlayScaled.Draw(RotatedBmp.Canvas,
                                          Round(RotatedBmp.Width - TokenBmp.Width * FMapZoom) div 2,
                                          Round(RotatedBmp.Height - TokenBmp.Height * FMapZoom) div 2,

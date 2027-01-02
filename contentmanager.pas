@@ -59,6 +59,7 @@ type
     function HasOverlay(path: string): Boolean;
     function GetOverlayName(idx: Integer): string;
     function GetOverlayData(path: string): string;
+    function GetOverlayBounds(path: string): TPoint;
     procedure SetOverlayData(path, data: string);
 
     function EmitterCount: Integer;
@@ -357,6 +358,35 @@ end;
 function TContentManager.GetOverlayData(path: string): string;
 begin
   Result := FOverlayLib.Values[path];
+end;
+
+function TContentManager.GetOverlayBounds(path: string): TPoint;     
+var
+  list: TStringList;
+  dataStr: string;
+  dataInt: Integer;
+begin
+  Result := Point(32, 32);
+  list := TStringList.Create;
+  try
+    list.Delimiter := '|';
+    list.StrictDelimiter := True;
+    list.DelimitedText := FOverlayLib.Values[path];
+    if list.Count > 1 then
+    begin
+      dataStr := list[1];
+      dataInt := StrToIntDef(dataStr, 32);
+      Result.x := dataInt;
+    end;                                               
+    if list.Count > 2 then
+    begin
+      dataStr := list[2];
+      dataInt := StrToIntDef(dataStr, 32);
+      Result.y := dataInt;
+    end;
+  finally
+    list.Free;
+  end;
 end;
 
 procedure TContentManager.SetOverlayData(path, data: string);

@@ -832,7 +832,7 @@ var
   CellRect, BoundingRect{, MapBounds}: TRect;
   Hex: array[0..5] of TPoint;
   Iso: array[0..3] of TPoint;
-  WallP1, WallP2: TPoint;
+  WallP1, WallP2, OverlaySize: TPoint;
   Wall, Portal: TMapWall;
   WallClr: TBGRAPixel;
   WallWidth: Integer;
@@ -1118,7 +1118,8 @@ begin
                 OverlayBmp := GetOverlay(TCharacterToken(CurToken).OverlayIdx);
                 if Assigned(OverlayBmp) then
                 begin
-                  OverlayScaled := OverlayBmp.Resample(Round(OverlayBmp.Width * FDisplayScale * FZoomFactor), Round(OverlayBmp.Height  * FDisplayScale * FZoomFactor));
+                  OverlaySize := ContentLib.GetOverlayBounds(ContentLib.GetOverlayName(TCharacterToken(CurToken).OverlayIdx));
+                  OverlayScaled := OverlayBmp.Resample(Round(OverlaySize.x * FDisplayScale * FZoomFactor), Round(OverlaySize.y  * FDisplayScale * FZoomFactor));
                   OverlayScaled.Draw(RotatedBmp.Canvas,
                                      (RotatedBmp.Width - TokenBmp.Width) div 2,
                                      (RotatedBmp.Height - TokenBmp.Height) div 2,
